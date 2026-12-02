@@ -1,0 +1,8 @@
+{
+  "id": "./", "name": "El Monociclista", "short_name": "Monociclista",
+  "description": "Juego de laberintos con un monito en monociclo.",
+  "start_url": "./", "scope": "./", "display": "standalone",
+  "orientation": "portrait", "background_color": "#b8e8ff",
+  "theme_color": "#4f9d43",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]
+}

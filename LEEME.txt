@@ -1,0 +1,11 @@
+EL MONOCICLISTA - ARCHIVOS PARA GITHUB PAGES
+
+1. En el repositorio de GitHub, toca Add file > Upload files.
+2. Sube TODOS los archivos de esta carpeta (index.html, manifest.webmanifest, sw.js e icon.svg).
+3. Toca Commit changes.
+4. En Settings > Pages, en Build and deployment elige Deploy from a branch.
+5. Selecciona la rama main y la carpeta /(root), luego Save.
+6. Espera a que GitHub Pages publique el sitio. La dirección suele ser:
+   https://TU-USUARIO.github.io/el-monociclista/
+
+Después abre esa dirección y pruébala. Para generar APK con PWABuilder, pega esa URL en https://www.pwabuilder.com/

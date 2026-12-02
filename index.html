@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#4f9d43">
+<meta name="description" content="El Monociclista: 10 niveles de laberintos con un monito en monociclo.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>El Monociclista</title>
+<style>
+:root{--green:#4f9d43;--dark:#24552c;--gold:#ffd45c}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(#b8e8ff,#e9f8d8);font-family:system-ui,Arial,sans-serif;color:#183b24;display:flex;justify-content:center;min-height:100vh}
+main{width:min(100%,760px);padding:14px;display:flex;flex-direction:column;gap:10px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:clamp(25px,6vw,38px);margin:0;color:#a64d12;text-shadow:1px 2px #fff}
+.stats{display:flex;gap:7px;flex-wrap:wrap}
+.pill{background:#fff;border:2px solid #d6b36b;border-radius:12px;padding:7px 10px;font-weight:800;box-shadow:0 2px 0 #c5a15d}
+#boardWrap{background:#fff;border:5px solid #8a5a2b;border-radius:16px;padding:6px;box-shadow:0 5px 0 #68401f}
+canvas{display:block;width:100%;height:auto;touch-action:none;border-radius:9px;background:#82c95c}
+.controls{background:#ffffffd9;border-radius:14px;padding:10px;text-align:center;font-weight:650}
+button{border:0;border-radius:12px;background:#258443;color:white;padding:11px 16px;font-weight:800;font-size:15px;box-shadow:0 3px 0 #14582b}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #14582b}
+.actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#message{min-height:24px;text-align:center;font-weight:800;color:#24552c}
+small{font-weight:500}
+</style>
+</head>
+<body>
+<main>
+<header><h1>🐒 El Monociclista</h1><div class="stats">
+<div class="pill" id="level">Nivel 1 / 10</div><div class="pill" id="time">⏱️ 00:00</div><div class="pill" id="record">🏆 Récord: --</div>
+</div></header>
+<div id="boardWrap"><canvas id="game" width="600" height="600" aria-label="Laberinto del juego"></canvas></div>
+<div class="controls">☝️ Desliza tu dedo sobre el laberinto para guiar al monito.<br><small>El monito avanza mientras deslizas. Si dejas de mover el dedo, se detiene.</small></div>
+<div id="message">¡Encuentra la META!</div>
+<div class="actions"><button id="restart">↻ Reiniciar nivel</button><button id="next" hidden>Siguiente nivel ➜</button><button id="reset">Volver al nivel 1</button></div>
+</main>
+<script>
+(() => {
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const sizes=[9,11,13,15,17,19,21,23,25,27];
+let level=1,maze=[],n=9,player={x:1,y:1},goal={x:7,y:7},tile=0,started=false,won=false,startAt=0,elapsed=0,timer=null;
+let pointerDown=false,lastX=0,lastY=0,lastMove=0,moveAccum=0;
+const records=JSON.parse(localStorage.getItem('monociclista_records')||'{}');
+function fmt(s){s=Math.floor(s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function updateStats(){
+ $('level').textContent=`Nivel ${level} / 10`;
+ $('time').textContent='⏱️ '+fmt(elapsed);
+ $('record').textContent='🏆 Récord: '+(records[level]?fmt(records[level]):'--');
+}
+function makeMaze(){
+ n=sizes[level-1]; maze=Array.from({length:n},()=>Array(n).fill(1));
+ const stack=[[1,1]];maze[1][1]=0;
+ while(stack.length){
+  const [x,y]=stack[stack.length-1],dirs=[[0,-2],[2,0],[0,2],[-2,0]].sort(()=>Math.random()-.5);
+  let found=false;
+  for(const [dx,dy] of dirs){const nx=x+dx,ny=y+dy;
+   if(nx>0&&ny>0&&nx<n-1&&ny<n-1&&maze[ny][nx]===1){
+    maze[y+dy/2][x+dx/2]=0;maze[ny][nx]=0;stack.push([nx,ny]);found=true;break;
+   }
+  }
+  if(!found)stack.pop();
+ }
+ player={x:1,y:1};goal={x:n-2,y:n-2};
+ // Carve a short guaranteed connection to the exit if needed.
+ maze[goal.y][goal.x]=0;
+}
+function draw(){
+ const s=canvas.width/n;tile=s;ctx.clearRect(0,0,600,600);
+ ctx.fillStyle='#80c957';ctx.fillRect(0,0,600,600);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  if(maze[y][x]){ctx.fillStyle='#777d83';ctx.fillRect(x*s,y*s,s,s);ctx.fillStyle='#9da4aa';ctx.fillRect(x*s+2,y*s+2,s-4,s*.43);ctx.strokeStyle='#555d62';ctx.lineWidth=2;ctx.strokeRect(x*s+1,y*s+1,s-2,s-2);}
+  else {ctx.fillStyle=(x+y)%2?'#80c957':'#78c351';ctx.fillRect(x*s,y*s,s,s);}
+ }
+ // Start and finish markers
+ ctx.font=`${Math.max(10,s*.62)}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.fillText('🏁',goal.x*s+s/2,goal.y*s+s/2);
+ ctx.fillText('🐒',player.x*s+s/2,player.y*s+s/2);
+ ctx.font=`bold ${Math.max(10,s*.28)}px system-ui`;ctx.fillStyle='#164b25';ctx.fillText('INICIO',1.5*s,0.55*s);
+}
+function startClock(){if(!started){started=true;startAt=Date.now();timer=setInterval(()=>{if(!won){elapsed=Math.floor((Date.now()-startAt)/1000);updateStats()}},250)}}
+function stopClock(){clearInterval(timer);timer=null}
+function move(dx,dy){
+ if(won)return;startClock();
+ const nx=player.x+dx,ny=player.y+dy;
+ if(nx<0||ny<0||nx>=n||ny>=n||maze[ny][nx]===1)return;
+ player={x:nx,y:ny};draw();
+ if(player.x===goal.x&&player.y===goal.y)finish();
+}
+function finish(){
+ won=true;stopClock();elapsed=Math.floor((Date.now()-startAt)/1000);
+ if(!records[level]||elapsed<records[level]){records[level]=elapsed;localStorage.setItem('monociclista_records',JSON.stringify(records))}
+ $('message').textContent=`🎉 ¡Nivel ${level} completado en ${fmt(elapsed)}!`;
+ $('next').hidden=level===10;$('next').textContent=level===10?'🏆 ¡Juego completado!':'Siguiente nivel ➜';updateStats();
+}
+function loadLevel(){stopClock();started=false;won=false;elapsed=0;makeMaze();$('message').textContent='¡Encuentra la META!';$('next').hidden=true;updateStats();draw()}
+function canvasPoint(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*600/r.width,y:(e.clientY-r.top)*600/r.height}}
+canvas.addEventListener('pointerdown',e=>{if(won)return;pointerDown=true;canvas.setPointerCapture(e.pointerId);const p=canvasPoint(e);lastX=p.x;lastY=p.y;lastMove=Date.now();moveAccum=0;});
+canvas.addEventListener('pointermove',e=>{
+ if(!pointerDown||won)return;const p=canvasPoint(e),dx=p.x-lastX,dy=p.y-lastY;
+ const dist=Math.hypot(dx,dy);if(dist<5)return;
+ const now=Date.now();lastMove=now;moveAccum+=dist;
+ const threshold=Math.max(10,600/n*.52);
+ while(moveAccum>=threshold){
+  if(Math.abs(dx)>Math.abs(dy)){move(Math.sign(dx),0)}else{move(0,Math.sign(dy))}
+  moveAccum-=threshold;
+ }
+ lastX=p.x;lastY=p.y;
+});
+function endPointer(){pointerDown=false;moveAccum=0}
+canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);canvas.addEventListener('lostpointercapture',endPointer);
+$('restart').onclick=loadLevel;
+$('next').onclick=()=>{if(level<10){level++;loadLevel()}else{$('message').textContent='¡Felicidades! ¡Terminaste los 10 niveles! 🏆'}};
+$('reset').onclick=()=>{level=1;loadLevel()};
+loadLevel();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+</script>
+</body></html>
